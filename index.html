@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bolton 3D — STL Tooth-Size Analysis · DDP</title>
+<style>
+  :root{
+    --navy:#0A1F3D; --navy-2:#0F2A52; --teal:#14B8A6; --teal-dim:#0E8478;
+    --gold:#D4AF37; --paper:#F5F7FA; --line:#D9E0E8; --muted:#5A6B7B; --panel:#0C2342;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--navy);color:#E8EEF5;display:flex;flex-direction:column;overflow:hidden}
+  header{background:var(--navy);border-bottom:2px solid var(--gold);padding:.7rem 1rem;display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+  .brand{display:flex;flex-direction:column;gap:.1rem}
+  .brand .eyebrow{font-size:.6rem;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);font-weight:600}
+  .brand h1{font-size:1.05rem;font-weight:700;letter-spacing:-.01em}
+  .brand h1 .em{color:var(--teal)}
+  .toolbar{display:flex;gap:.5rem;flex-wrap:wrap;margin-left:auto;align-items:center}
+  button,.filebtn{font-family:inherit;font-size:.78rem;font-weight:600;cursor:pointer;border-radius:7px;padding:.5rem .8rem;border:1px solid var(--line);background:#13294B;color:#E8EEF5;transition:.15s;white-space:nowrap}
+  button:hover,.filebtn:hover{border-color:var(--teal);color:#fff}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .filebtn{display:inline-flex;align-items:center;gap:.35rem}
+  .filebtn input{display:none}
+  .filebtn.loaded{border-color:var(--teal-dim);background:#0E2C2A}
+  .stage{flex:1;display:flex;min-height:0}
+  aside{width:300px;background:var(--panel);border-right:1px solid #173256;display:flex;flex-direction:column;min-height:0}
+  .arch-toggle{display:flex;padding:.6rem .6rem 0}
+  .arch-toggle button{flex:1;border-radius:0;border:none;border-bottom:2px solid transparent;background:transparent;color:var(--muted);padding:.5rem}
+  .arch-toggle button.active{color:#fff;border-bottom-color:var(--teal)}
+  .toothlist{flex:1;overflow-y:auto;padding:.4rem .5rem}
+  .tooth{display:flex;align-items:center;gap:.5rem;padding:.4rem .55rem;border-radius:7px;cursor:pointer;font-size:.82rem;margin-bottom:2px;border:1px solid transparent}
+  .tooth:hover{background:#10294C}
+  .tooth.active{background:#13314f;border-color:var(--teal)}
+  .tooth.ant .name{color:#BFEFE8;font-weight:600}
+  .tooth .fdi{min-width:1.7rem;font-size:.7rem;color:var(--muted);font-variant-numeric:tabular-nums;text-align:center}
+  .tooth.ant .fdi{color:var(--teal)}
+  .tooth .name{flex:1;color:#D6E0EC}
+  .tooth .w{font-variant-numeric:tabular-nums;font-size:.82rem;color:var(--muted);min-width:3.4rem;text-align:right}
+  .tooth.done .w{color:var(--gold);font-weight:700}
+  .tooth .dotstate{width:7px;height:7px;border-radius:50%;background:#274062}
+  .tooth.half .dotstate{background:var(--teal)}
+  .tooth.done .dotstate{background:var(--gold)}
+  .results{border-top:1px solid #173256;padding:.7rem .75rem .85rem;background:#0A1E3A}
+  .rrow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.5rem}
+  .rrow .lab{font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--teal)}
+  .rrow .val{font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .rrow .val.pending{color:#3E5575;font-size:.95rem}
+  .verdict{font-size:.72rem;line-height:1.4;color:#A9BBD0;padding:.35rem .5rem;border-radius:6px;background:#0C2342;border-left:3px solid #2C436A;margin-top:.3rem}
+  .verdict.excess{border-left-color:var(--gold)}
+  .verdict.normal{border-left-color:var(--teal)}
+  .verdict .amt{color:var(--gold);font-weight:700;font-variant-numeric:tabular-nums}
+  .verdict strong{color:#fff}
+  .viewport{flex:1;position:relative;min-width:0;background:radial-gradient(circle at 50% 40%, #102A4E 0%, #081830 80%)}
+  #gl{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+  .hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(8,22,46,.85);border:1px solid #1d3a63;border-radius:9px;padding:.5rem .85rem;font-size:.76rem;color:#cdd9e8;display:flex;gap:1rem;align-items:center;backdrop-filter:blur(4px);max-width:92%}
+  .hint b{color:var(--teal)}
+  .prompt{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:rgba(8,22,46,.9);border:1px solid var(--teal-dim);border-radius:9px;padding:.45rem .9rem;font-size:.82rem;color:#fff;font-weight:600}
+  .prompt .step{color:var(--gold)}
+  .empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#6A85AB;gap:.6rem;text-align:center;padding:1rem}
+  .empty svg{opacity:.5}
+  .empty .big{font-size:1rem;color:#9DB2CE;font-weight:600}
+  .empty .sub{font-size:.82rem;max-width:34ch}
+  .dock{position:absolute;right:14px;bottom:14px;display:flex;align-items:flex-end;gap:8px;user-select:none}
+  .dock .pad{display:flex;flex-direction:column;align-items:center;gap:3px}
+  .dock .pad .mid{display:flex;align-items:center;gap:3px}
+  .dock .pad .cap{font-size:.54rem;letter-spacing:.07em;text-transform:uppercase;color:#8aa0c0;min-width:44px;text-align:center}
+  .dock button{background:rgba(10,24,46,.82);border:1px solid #244066;color:#cdd9e8;border-radius:7px;width:30px;height:28px;font-size:.9rem;line-height:1;cursor:pointer;backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:0}
+  .dock button:hover{border-color:var(--teal);color:#fff}
+  .dock button:active{background:var(--teal-dim);color:#fff}
+  .dock .zoomcol{display:flex;flex-direction:column;gap:3px}
+  .dock .gtoggle{width:auto;padding:0 9px;height:28px;font-size:.64rem;font-weight:600;letter-spacing:.04em}
+  .dock .gtoggle.off{opacity:.45}
+  .legal{font-size:.64rem;color:#5E769A;padding:.4rem .75rem;border-top:1px solid #173256;background:#0A1E3A}
+  .legal a{color:var(--teal-dim);text-decoration:none}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  @media(max-width:820px){aside{width:240px}.brand h1{font-size:.92rem}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="eyebrow">Digital Dentistry Pioneers · Clinical Tools</span>
+    <h1>Bolton <span class="em">3D</span> · STL tooth-size analysis</h1>
+  </div>
+  <div class="toolbar">
+    <label class="filebtn" id="upBtn">&#8593; Upper STL<input type="file" id="upFile" accept=".stl"></label>
+    <label class="filebtn" id="lowBtn">&#8595; Lower STL<input type="file" id="lowFile" accept=".stl"></label>
+    <button id="reset">Reset view</button>
+    <button id="clearTooth">Clear tooth</button>
+    <button id="clearAll">Clear all</button>
+  </div>
+</header>
+
+<div class="stage">
+  <aside>
+    <div class="arch-toggle">
+      <button id="tabMax" class="active">Maxillary</button>
+      <button id="tabMand">Mandibular</button>
+    </div>
+    <div class="toothlist" id="toothlist"></div>
+    <div class="results">
+      <div class="rrow"><span class="lab">Overall 12/12</span><span class="val pending" id="ovVal">&mdash;%</span></div>
+      <div class="verdict" id="ovVerdict">Measure all 24 teeth for the overall ratio.</div>
+      <div class="rrow" style="margin-top:.7rem"><span class="lab">Anterior 6/6</span><span class="val pending" id="anVal">&mdash;%</span></div>
+      <div class="verdict" id="anVerdict">Measure canine-to-canine in both arches.</div>
+    </div>
+    <div class="legal">Normal: overall 91.3% &plusmn;1.91 &middot; anterior 77.2% &plusmn;1.65. Planning support only &mdash; verify before treatment. Models are read in your browser and never uploaded. &middot; <a href="https://synergystrat.com/about-us/">DDP</a></div>
+  </aside>
+
+  <div class="viewport">
+    <canvas id="gl"></canvas>
+    <div class="empty" id="empty">
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+      <div class="big">Load an arch to begin</div>
+      <div class="sub">Use the Upper / Lower STL buttons above. Export each arch as a separate STL from your model software.</div>
+    </div>
+    <div class="prompt" id="prompt" style="display:none"></div>
+    <div class="hint" id="hint" style="display:none">
+      <span><b>Drag</b> rotate freely</span><span><b>Scroll</b> zoom</span><span><b>Shift+drag</b> pan</span><span><b>Click</b> mesial then distal</span>
+    </div>
+    <div class="dock" id="dock" style="display:none">
+      <div class="pad rotate">
+        <button data-a="rot-up" title="Tilt up">&#9650;</button>
+        <div class="mid"><button data-a="rot-left" title="Turn left">&#9664;</button><span class="cap">Rotate</span><button data-a="rot-right" title="Turn right">&#9654;</button></div>
+        <button data-a="rot-down" title="Tilt down">&#9660;</button>
+      </div>
+      <div class="zoomcol">
+        <button data-a="zoom-in" title="Zoom in">+</button>
+        <button data-a="zoom-out" title="Zoom out">&minus;</button>
+      </div>
+      <div class="pad move">
+        <button data-a="mv-up" title="Move up">&#9650;</button>
+        <div class="mid"><button data-a="mv-left" title="Move left">&#9664;</button><span class="cap">Move</span><button data-a="mv-right" title="Move right">&#9654;</button></div>
+        <button data-a="mv-down" title="Move down">&#9660;</button>
+      </div>
+      <button class="gtoggle" id="gtoggle" title="Toggle XYZ axes">Axes</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+if(!window.THREE){ document.getElementById('empty').innerHTML='<div class="big">Could not load 3D library</div><div class="sub">Check your internet connection and reload.</div>'; return; }
+
+/* ---------- Tooth model ---------- */
+var TEETH=[
+  {id:'t16',arch:'max',fdi:16,name:'1st molar'},{id:'t15',arch:'max',fdi:15,name:'2nd premolar'},
+  {id:'t14',arch:'max',fdi:14,name:'1st premolar'},{id:'t13',arch:'max',fdi:13,name:'Canine',ant:true},
+  {id:'t12',arch:'max',fdi:12,name:'Lateral incisor',ant:true},{id:'t11',arch:'max',fdi:11,name:'Central incisor',ant:true},
+  {id:'t21',arch:'max',fdi:21,name:'Central incisor',ant:true},{id:'t22',arch:'max',fdi:22,name:'Lateral incisor',ant:true},
+  {id:'t23',arch:'max',fdi:23,name:'Canine',ant:true},{id:'t24',arch:'max',fdi:24,name:'1st premolar'},
+  {id:'t25',arch:'max',fdi:25,name:'2nd premolar'},{id:'t26',arch:'max',fdi:26,name:'1st molar'},
+  {id:'t46',arch:'mand',fdi:46,name:'1st molar'},{id:'t45',arch:'mand',fdi:45,name:'2nd premolar'},
+  {id:'t44',arch:'mand',fdi:44,name:'1st premolar'},{id:'t43',arch:'mand',fdi:43,name:'Canine',ant:true},
+  {id:'t42',arch:'mand',fdi:42,name:'Lateral incisor',ant:true},{id:'t41',arch:'mand',fdi:41,name:'Central incisor',ant:true},
+  {id:'t31',arch:'mand',fdi:31,name:'Central incisor',ant:true},{id:'t32',arch:'mand',fdi:32,name:'Lateral incisor',ant:true},
+  {id:'t33',arch:'mand',fdi:33,name:'Canine',ant:true},{id:'t34',arch:'mand',fdi:34,name:'1st premolar'},
+  {id:'t35',arch:'mand',fdi:35,name:'2nd premolar'},{id:'t36',arch:'mand',fdi:36,name:'1st molar'}
+];
+var state={}; TEETH.forEach(function(t){ state[t.id]={A:null,B:null,dist:null}; });
+var OVERALL_MEAN=91.3, OVERALL_SD=1.91, ANT_MEAN=77.2, ANT_SD=1.65;
+var currentArch='max', activeId=null;
+
+/* ---------- STL parsing ---------- */
+function parseSTL(buf){
+  var dv=new DataView(buf);
+  if(buf.byteLength>84){ var tri=dv.getUint32(80,true); if(84+tri*50===buf.byteLength) return parseBinary(dv,tri); }
+  return parseASCII(new TextDecoder().decode(buf));
+}
+function parseBinary(dv,tri){
+  var pos=new Float32Array(tri*9), o=84, p=0, i, v;
+  for(i=0;i<tri;i++){ o+=12; for(v=0;v<3;v++){ pos[p++]=dv.getFloat32(o,true);o+=4; pos[p++]=dv.getFloat32(o,true);o+=4; pos[p++]=dv.getFloat32(o,true);o+=4; } o+=2; }
+  return geomFrom(pos);
+}
+function parseASCII(txt){
+  var verts=[], re=/vertex\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)/g, m;
+  while((m=re.exec(txt))){ verts.push(+m[1],+m[2],+m[3]); }
+  return geomFrom(new Float32Array(verts));
+}
+function geomFrom(pos){ var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.computeVertexNormals(); return g; }
+
+/* ---------- Scene ---------- */
+var canvas=document.getElementById('gl');
+var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+var scene=new THREE.Scene();
+var camera=new THREE.PerspectiveCamera(40,1,0.1,8000);
+scene.add(new THREE.HemisphereLight(0xffffff,0x33405a,0.95));
+var d1=new THREE.DirectionalLight(0xffffff,0.6); d1.position.set(1,1.5,1); scene.add(d1);
+var d2=new THREE.DirectionalLight(0xbfd0ea,0.35); d2.position.set(-1,-0.8,-1); scene.add(d2);
+
+var material=new THREE.MeshPhongMaterial({color:0xd9dee6,shininess:18,specular:0x222a36});
+
+// model group: everything that should rotate together
+var model=new THREE.Group(); scene.add(model);
+var meshes={max:null,mand:null};
+var radii={max:60,mand:60};
+var annot=new THREE.Group(); model.add(annot);
+var gizmo=new THREE.Group(); gizmo.visible=true; model.add(gizmo);
+
+// camera framing
+var target=new THREE.Vector3(0,0,0);
+var dist=160;
+
+function applyCamera(){ camera.position.set(target.x,target.y,target.z+dist); camera.up.set(0,1,0); camera.lookAt(target); }
+function resize(){ var w=canvas.clientWidth,h=canvas.clientHeight; if(canvas.width!==w||canvas.height!==h){ renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); } }
+function loop(){ resize(); applyCamera(); model.updateMatrixWorld(); renderer.render(scene,camera); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+/* ---------- Gizmo ---------- */
+function buildGizmo(){
+  while(gizmo.children.length){ var o=gizmo.children.pop(); if(o.geometry)o.geometry.dispose(); if(o.material)o.material.dispose(); }
+  var L=radii[currentArch]*1.3, head=L*0.11;
+  [[new THREE.Vector3(1,0,0),0xE0566F],[new THREE.Vector3(0,1,0),0x4FB477],[new THREE.Vector3(0,0,1),0x4F7DE0]].forEach(function(a){
+    gizmo.add(new THREE.ArrowHelper(a[0],new THREE.Vector3(0,0,0),L,a[1],head,head*0.55));
+  });
+}
+
+/* ---------- Load arch ---------- */
+function loadArch(arch,buf,label){
+  var geo;
+  try{ geo=parseSTL(buf); }catch(e){ alert('Could not read this STL file.'); return; }
+  if(!geo.attributes.position||geo.attributes.position.count===0){ alert('That STL appears to be empty.'); return; }
+  var p=geo.attributes.position, n=p.count, cx=0,cy=0,cz=0,i;
+  for(i=0;i<n;i++){ cx+=p.getX(i); cy+=p.getY(i); cz+=p.getZ(i); }
+  cx/=n; cy/=n; cz/=n;
+  geo.translate(-cx,-cy,-cz);
+  geo.computeBoundingSphere();
+  radii[arch]=geo.boundingSphere.radius||60;
+  if(meshes[arch]){ model.remove(meshes[arch]); meshes[arch].geometry.dispose(); }
+  var mesh=new THREE.Mesh(geo,material); mesh.userData.arch=arch; meshes[arch]=mesh;
+  TEETH.filter(function(t){return t.arch===arch;}).forEach(function(t){ state[t.id]={A:null,B:null,dist:null}; });
+  label.classList.add('loaded');
+  document.getElementById('empty').style.display='none';
+  document.getElementById('hint').style.display='flex';
+  document.getElementById('dock').style.display='flex';
+  currentArch=arch; setTab(); showArch(); resetView();
+  selectTooth(TEETH.filter(function(t){return t.arch===arch;})[0].id);
+  recalc(); renderList();
+}
+function showArch(){
+  ['max','mand'].forEach(function(a){ if(meshes[a]) model.remove(meshes[a]); });
+  if(meshes[currentArch]) model.add(meshes[currentArch]);
+  buildGizmo(); redrawAnnot();
+}
+function resetView(){ model.quaternion.identity(); target.set(0,0,0); dist=radii[currentArch]*2.8; }
+
+/* ---------- Annotations (markers in model-local space) ---------- */
+function redrawAnnot(){
+  while(annot.children.length){ var o=annot.children.pop(); if(o.geometry)o.geometry.dispose(); if(o.material)o.material.dispose(); }
+  var r=radii[currentArch]*0.013;
+  TEETH.filter(function(t){return t.arch===currentArch;}).forEach(function(t){
+    var s=state[t.id];
+    if(s.A) annot.add(marker(s.A,0x14B8A6,r));
+    if(s.B) annot.add(marker(s.B,0xD4AF37,r));
+    if(s.A&&s.B){ var g=new THREE.BufferGeometry().setFromPoints([s.A,s.B]); annot.add(new THREE.Line(g,new THREE.LineBasicMaterial({color:0x14B8A6}))); }
+  });
+}
+function marker(pt,color,r){ var m=new THREE.Mesh(new THREE.SphereGeometry(r,16,16),new THREE.MeshBasicMaterial({color:color})); m.position.copy(pt); return m; }
+
+/* ---------- Picking ---------- */
+var ray=new THREE.Raycaster();
+function pickAt(clientX,clientY){
+  if(!meshes[currentArch]) return;
+  if(!activeId){ flashPrompt('Select a tooth first'); return; }
+  var rect=canvas.getBoundingClientRect();
+  var ndc=new THREE.Vector2(((clientX-rect.left)/rect.width)*2-1, -((clientY-rect.top)/rect.height)*2+1);
+  ray.setFromCamera(ndc,camera);
+  var hits=ray.intersectObject(meshes[currentArch],true);
+  if(!hits.length) return;
+  model.updateMatrixWorld();
+  var local=model.worldToLocal(hits[0].point.clone());
+  placePoint(local);
+}
+function placePoint(pt){
+  var s=state[activeId];
+  if(!s.A){ s.A=pt; s.B=null; s.dist=null; }
+  else if(!s.B){ s.B=pt; s.dist=s.A.distanceTo(s.B); redrawAnnot(); recalc(); renderList(); advance(); return; }
+  else { s.A=pt; s.B=null; s.dist=null; }
+  redrawAnnot(); recalc(); renderList(); setPrompt();
+}
+function advance(){
+  var arr=TEETH.filter(function(t){return t.arch===currentArch;});
+  var idx=arr.findIndex(function(t){return t.id===activeId;});
+  var next=arr.slice(idx+1).find(function(t){return state[t.id].dist===null;}) || arr.find(function(t){return state[t.id].dist===null;});
+  if(next) selectTooth(next.id); else setPrompt();
+}
+
+/* ---------- Free trackball rotation ---------- */
+var ROT_SPEED=0.01;
+function rotateModel(ax,ay){
+  var qx=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),ax);
+  var qy=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ay);
+  model.quaternion.premultiply(qx).premultiply(qy);
+}
+function moveModel(mx,my){ var f=dist*0.0016; target.x-=mx*f; target.y-=my*f; }
+function zoomBy(factor){ dist=Math.max(radii[currentArch]*0.4,Math.min(radii[currentArch]*12,dist*factor)); }
+
+/* ---------- Mouse ---------- */
+var drag=null;
+canvas.addEventListener('mousedown',function(e){ drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false,shift:e.shiftKey,btn:e.button}; });
+window.addEventListener('mousemove',function(e){
+  if(!drag)return;
+  var dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+  if(Math.abs(e.clientX-drag.sx)+Math.abs(e.clientY-drag.sy)>4) drag.moved=true;
+  if(drag.shift||drag.btn===2){ moveModel(dx,-dy); }
+  else { rotateModel(-dy*ROT_SPEED, dx*ROT_SPEED); }
+  drag.x=e.clientX; drag.y=e.clientY;
+});
+window.addEventListener('mouseup',function(e){ if(drag&&!drag.moved) pickAt(e.clientX,e.clientY); drag=null; });
+canvas.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+canvas.addEventListener('wheel',function(e){ e.preventDefault(); zoomBy(1+Math.sign(e.deltaY)*0.08); },{passive:false});
+
+/* ---------- Touch ---------- */
+var touch=null;
+function dist2(e){ var a=e.touches[0],b=e.touches[1]; return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); }
+canvas.addEventListener('touchstart',function(e){
+  if(e.touches.length===1){ var t=e.touches[0]; touch={x:t.clientX,y:t.clientY,sx:t.clientX,sy:t.clientY,moved:false}; }
+  else if(e.touches.length===2){ touch={pinch:dist2(e)}; }
+},{passive:false});
+canvas.addEventListener('touchmove',function(e){
+  e.preventDefault(); if(!touch)return;
+  if(e.touches.length===1&&touch.x!=null){
+    var t=e.touches[0], dx=t.clientX-touch.x, dy=t.clientY-touch.y;
+    if(Math.abs(t.clientX-touch.sx)+Math.abs(t.clientY-touch.sy)>6) touch.moved=true;
+    rotateModel(-dy*ROT_SPEED, dx*ROT_SPEED); touch.x=t.clientX; touch.y=t.clientY;
+  } else if(e.touches.length===2&&touch.pinch){ var d=dist2(e); zoomBy(touch.pinch/d); touch.pinch=d; }
+},{passive:false});
+canvas.addEventListener('touchend',function(e){ if(touch&&touch.x!=null&&!touch.moved) pickAt(touch.x,touch.y); touch=null; },{passive:false});
+
+/* ---------- UI ---------- */
+function renderList(){
+  var el=document.getElementById('toothlist'); el.innerHTML='';
+  TEETH.filter(function(t){return t.arch===currentArch;}).forEach(function(t){
+    var s=state[t.id], cls=['tooth']; if(t.ant)cls.push('ant');
+    if(s.dist!=null)cls.push('done'); else if(s.A)cls.push('half');
+    if(t.id===activeId)cls.push('active');
+    var w=s.dist!=null?(s.dist.toFixed(1)+' mm'):(s.A?'\u00bd':'\u2014');
+    var d=document.createElement('div'); d.className=cls.join(' ');
+    d.innerHTML='<span class="dotstate"></span><span class="fdi">'+t.fdi+'</span><span class="name">'+t.name+'</span><span class="w">'+w+'</span>';
+    d.addEventListener('click',function(){ selectTooth(t.id); });
+    el.appendChild(d);
+  });
+}
+function selectTooth(id){ activeId=id; setPrompt(); renderList(); }
+function setTab(){ document.getElementById('tabMax').classList.toggle('active',currentArch==='max'); document.getElementById('tabMand').classList.toggle('active',currentArch==='mand'); }
+function setPrompt(){
+  var p=document.getElementById('prompt');
+  if(!activeId||!meshes[currentArch]){ p.style.display='none'; return; }
+  var t=TEETH.find(function(x){return x.id===activeId;}), s=state[activeId]; p.style.display='block';
+  if(!s.A) p.innerHTML='<span class="step">'+t.fdi+' '+t.name+'</span> &mdash; click the <b>mesial</b> contact point';
+  else if(!s.B) p.innerHTML='<span class="step">'+t.fdi+' '+t.name+'</span> &mdash; now click the <b>distal</b> contact point';
+  else p.innerHTML='<span class="step">'+t.fdi+' '+t.name+'</span> &mdash; '+s.dist.toFixed(1)+' mm &middot; click to re-measure, or pick another tooth';
+}
+var flashT;
+function flashPrompt(msg){ var p=document.getElementById('prompt'); p.style.display='block'; p.innerHTML='<b>'+msg+'</b>'; clearTimeout(flashT); flashT=setTimeout(setPrompt,1400); }
+
+/* ---------- Bolton ---------- */
+function sumSet(fn){ var sum=0, ok=true; TEETH.filter(fn).forEach(function(t){ var d=state[t.id].dist; if(d==null)ok=false; else sum+=d; }); return {sum:sum,ok:ok}; }
+function recalc(){
+  var max12=sumSet(function(t){return t.arch==='max';}), mand12=sumSet(function(t){return t.arch==='mand';});
+  var max6=sumSet(function(t){return t.arch==='max'&&t.ant;}), mand6=sumSet(function(t){return t.arch==='mand'&&t.ant;});
+  ratio('ovVal','ovVerdict',max12,mand12,OVERALL_MEAN,OVERALL_SD,'overall','Measure all 24 teeth for the overall ratio.');
+  ratio('anVal','anVerdict',max6,mand6,ANT_MEAN,ANT_SD,'anterior','Measure canine-to-canine in both arches.');
+}
+function ratio(valId,verId,maxS,mandS,mean,sd,scope,wait){
+  var v=document.getElementById(valId), vd=document.getElementById(verId);
+  if(!(maxS.ok&&mandS.ok)||maxS.sum<=0){ v.className='val pending'; v.innerHTML='&mdash;%'; vd.className='verdict'; vd.textContent=wait; return; }
+  var r=mandS.sum/maxS.sum*100; v.className='val'; v.textContent=r.toFixed(1)+'%';
+  var diff=r-mean;
+  if(Math.abs(diff)<=sd){ vd.className='verdict normal'; vd.innerHTML='<strong>Within normal limits.</strong> No significant '+scope+' discrepancy.'; return; }
+  var mm,arch,other;
+  if(r>mean){ mm=mandS.sum-maxS.sum*(mean/100); arch='Mandibular'; other='maxillary'; }
+  else { mm=maxS.sum-mandS.sum*(100/mean); arch='Maxillary'; other='mandibular'; }
+  vd.className='verdict excess';
+  vd.innerHTML='<strong>'+arch+' excess</strong> <span class="amt">'+mm.toFixed(1)+' mm</span> in the '+scope+' segment (relative '+other+' deficiency).';
+}
+
+/* ---------- Buttons ---------- */
+document.getElementById('upFile').addEventListener('change',function(e){ var f=e.target.files[0]; if(f)f.arrayBuffer().then(function(b){ loadArch('max',b,document.getElementById('upBtn')); }); });
+document.getElementById('lowFile').addEventListener('change',function(e){ var f=e.target.files[0]; if(f)f.arrayBuffer().then(function(b){ loadArch('mand',b,document.getElementById('lowBtn')); }); });
+document.getElementById('tabMax').addEventListener('click',function(){ if(!meshes.max){flashPrompt('Load the upper STL first');return;} currentArch='max'; setTab(); showArch(); resetView(); selectTooth(TEETH.filter(function(t){return t.arch==='max';})[0].id); renderList(); });
+document.getElementById('tabMand').addEventListener('click',function(){ if(!meshes.mand){flashPrompt('Load the lower STL first');return;} currentArch='mand'; setTab(); showArch(); resetView(); selectTooth(TEETH.filter(function(t){return t.arch==='mand';})[0].id); renderList(); });
+document.getElementById('reset').addEventListener('click',resetView);
+document.getElementById('clearTooth').addEventListener('click',function(){ if(activeId){ state[activeId]={A:null,B:null,dist:null}; redrawAnnot(); recalc(); renderList(); setPrompt(); } });
+document.getElementById('clearAll').addEventListener('click',function(){ if(confirm('Clear all measurements on this arch?')){ TEETH.filter(function(t){return t.arch===currentArch;}).forEach(function(t){ state[t.id]={A:null,B:null,dist:null}; }); redrawAnnot(); recalc(); renderList(); setPrompt(); } });
+
+/* ---------- Dock (press-and-hold) ---------- */
+var STEP_ROT=0.045, STEP_MV=7;
+var dockActions={
+  'rot-up':function(){ rotateModel(STEP_ROT,0); },
+  'rot-down':function(){ rotateModel(-STEP_ROT,0); },
+  'rot-left':function(){ rotateModel(0,-STEP_ROT); },
+  'rot-right':function(){ rotateModel(0,STEP_ROT); },
+  'zoom-in':function(){ zoomBy(1-0.03); },
+  'zoom-out':function(){ zoomBy(1+0.03); },
+  'mv-up':function(){ moveModel(0,STEP_MV); },
+  'mv-down':function(){ moveModel(0,-STEP_MV); },
+  'mv-left':function(){ moveModel(-STEP_MV,0); },
+  'mv-right':function(){ moveModel(STEP_MV,0); }
+};
+function hold(el,fn){
+  var raf;
+  function step(){ fn(); raf=requestAnimationFrame(step); }
+  function stop(){ cancelAnimationFrame(raf); window.removeEventListener('pointerup',stop); window.removeEventListener('pointercancel',stop); }
+  el.addEventListener('pointerdown',function(e){ e.preventDefault(); step(); window.addEventListener('pointerup',stop); window.addEventListener('pointercancel',stop); });
+}
+Array.prototype.forEach.call(document.querySelectorAll('#dock button[data-a]'),function(btn){ var fn=dockActions[btn.getAttribute('data-a')]; if(fn) hold(btn,fn); });
+document.getElementById('gtoggle').addEventListener('click',function(){ gizmo.visible=!gizmo.visible; this.classList.toggle('off',!gizmo.visible); });
+
+renderList();
+})();
+</script>
+</body>
+</html>
